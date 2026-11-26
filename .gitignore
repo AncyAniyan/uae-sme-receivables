@@ -1,0 +1,7 @@
+data/
+answer_key/
+.venv/
+.DS_Store
+*.env
+*.key
+*credentials*
