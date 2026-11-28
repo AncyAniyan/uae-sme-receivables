@@ -1,0 +1,1 @@
+Older invoices have had more time since their due_date (their credit term ended well before AS_OF = 2025-12-31), so in real business most are already settled.
