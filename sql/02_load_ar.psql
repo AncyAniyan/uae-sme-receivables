@@ -1,0 +1,8 @@
+-- 02_load_ar.psql : run with psql from Terminal. Replace YOUR_MAC_USERNAME.
+\copy ar_stg.customers         FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/customers.csv'         WITH (FORMAT csv, HEADER true)
+\copy ar_stg.sales_reps        FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/sales_reps.csv'        WITH (FORMAT csv, HEADER true)
+\copy ar_stg.invoices          FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/invoices.csv'          WITH (FORMAT csv, HEADER true)
+\copy ar_stg.invoice_lines     FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/invoice_lines.csv'     WITH (FORMAT csv, HEADER true)
+\copy ar_stg.payments          FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/payments.csv'          WITH (FORMAT csv, HEADER true)
+\copy ar_stg.credit_notes      FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/credit_notes.csv'      WITH (FORMAT csv, HEADER true)
+\copy ar_stg.crm_opportunities FROM '/Users/ancyrahul/projects/uae-sme-receivables/data/raw/crm_opportunities.csv' WITH (FORMAT csv, HEADER true)
