@@ -1,0 +1,7 @@
+MD5 (data/raw/credit_notes.csv) = cc56f161d94a38c247f5be75491cd08b
+MD5 (data/raw/crm_opportunities.csv) = a1ac569920ef26830d145428aa4d0cca
+MD5 (data/raw/customers.csv) = 051d1fda0d1104f1823755f0bef4cab8
+MD5 (data/raw/invoice_lines.csv) = ba65899378f68d6ec4c321e2d60a79f0
+MD5 (data/raw/invoices.csv) = 57e740158faa6199275ca3ef27c0a296
+MD5 (data/raw/payments.csv) = 2e122836b45fed0802bf366c90b594f1
+MD5 (data/raw/sales_reps.csv) = 992993a4b4a2c497e20c130d268c1c82

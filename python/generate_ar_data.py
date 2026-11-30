@@ -114,3 +114,92 @@ lines_df = pd.DataFrame(lines)
 payments_df = pd.DataFrame(payments)
 credit_notes_df = pd.DataFrame(credit_notes)
 opps_df = pd.DataFrame(opportunities)
+manifest = []
+
+
+def log(defect_type, table, key, detail):
+    manifest.append({"defect_type": defect_type, "table": table, "key": key, "detail": detail})
+
+
+# D1: exact duplicate invoice rows (system posted the same invoice twice)
+dup_rows = invoices_df.sample(20, random_state=SEED)
+for k in dup_rows["invoice_no"]:
+    log("D1_duplicate_invoice", "invoices", k, "row appears twice")
+invoices_df = pd.concat([invoices_df, dup_rows], ignore_index=True)
+
+# D2: wrong VAT (0% or 10% instead of 5%)
+idx = invoices_df.drop_duplicates("invoice_no").sample(30, random_state=SEED + 1).index
+for i in idx:
+    wrong_rate = random.choice([0.0, 0.10])
+    invoices_df.loc[i, "vat_aed"] = round(invoices_df.loc[i, "subtotal_aed"] * wrong_rate, 2)
+    invoices_df.loc[i, "total_aed"] = round(invoices_df.loc[i, "subtotal_aed"] + invoices_df.loc[i, "vat_aed"], 2)
+    log("D2_wrong_vat", "invoices", invoices_df.loc[i, "invoice_no"], f"VAT rate {wrong_rate:.0%}")
+
+# D3: payment dated before its invoice
+inv_dates = invoices_df.drop_duplicates("invoice_no").set_index("invoice_no")["invoice_date"]
+idx = payments_df.sample(15, random_state=SEED + 2).index
+for i in idx:
+    inv_date = inv_dates[payments_df.loc[i, "invoice_no"]]
+    payments_df.loc[i, "payment_date"] = inv_date - timedelta(days=random.randint(1, 20))
+    log("D3_payment_before_invoice", "payments", payments_df.loc[i, "payment_id"], "payment_date < invoice_date")
+
+# D4: overpayment (payment bigger than the invoice total)
+inv_totals = invoices_df.drop_duplicates("invoice_no").set_index("invoice_no")["total_aed"]
+idx = payments_df.drop(index=idx).sample(10, random_state=SEED + 3).index
+for i in idx:
+    payments_df.loc[i, "amount_aed"] = round(inv_totals[payments_df.loc[i, "invoice_no"]] * random.uniform(1.1, 1.5), 2)
+    log("D4_overpayment", "payments", payments_df.loc[i, "payment_id"], "amount > invoice total")
+
+# D5: orphan payments (point to invoice numbers that do not exist)
+for j in range(10):
+    payment_seq += 1
+    pid = f"P{payment_seq:06d}"
+    payments_df = pd.concat([payments_df, pd.DataFrame([{
+        "payment_id": pid, "invoice_no": f"INV-{900000 + j}", "customer_id": random.choice(customers)["customer_id"],
+        "payment_date": random_date(START, AS_OF), "amount_aed": round(random.uniform(500, 20000), 2),
+        "method": "Bank transfer", "status": "Cleared"}])], ignore_index=True)
+    log("D5_orphan_payment", "payments", pid, "invoice_no not in invoices")
+
+# D6: bounced cheques that are still in the payments file
+cheques = payments_df[payments_df["method"] == "Cheque"].sample(10, random_state=SEED + 4).index
+for i in cheques:
+    payments_df.loc[i, "status"] = "Bounced"
+    log("D6_bounced_cheque", "payments", payments_df.loc[i, "payment_id"], "status Bounced - must not reduce AR")
+
+# D7: currency not AED on a few invoices
+idx = invoices_df.drop_duplicates("invoice_no").sample(10, random_state=SEED + 5).index
+for i in idx:
+    invoices_df.loc[i, "currency"] = "USD"
+    log("D7_wrong_currency", "invoices", invoices_df.loc[i, "invoice_no"], "currency USD in an AED-only ledger")
+
+# D8: the same customer entered twice with a slightly different name (new ID, same TRN)
+for c in random.sample(customers, 15):
+    variant = dict(c)
+    variant["customer_id"] = f"C{9000 + len(manifest):04d}"
+    variant["customer_name"] = c["customer_name"].replace(",", "").replace(" and ", " & ") + " L.L.C."
+    customers_df = pd.concat([customers_df, pd.DataFrame([variant])], ignore_index=True)
+    log("D8_duplicate_customer", "customers", variant["customer_id"], f"same TRN as {c['customer_id']}")
+
+# D9: mixed date formats in the invoice file (some rows DD/MM/YYYY instead of YYYY-MM-DD)
+invoices_df["invoice_date"] = invoices_df["invoice_date"].astype(str)
+idx = invoices_df.sample(40, random_state=SEED + 6).index
+for i in idx:
+    y, m, d = invoices_df.loc[i, "invoice_date"].split("-")
+    invoices_df.loc[i, "invoice_date"] = f"{d}/{m}/{y}"
+    log("D9_date_format", "invoices", invoices_df.loc[i, "invoice_no"], "invoice_date written as DD/MM/YYYY")
+
+# ---------- 4. Write files ----------
+reps.to_csv("data/raw/sales_reps.csv", index=False)
+customers_df.to_csv("data/raw/customers.csv", index=False)
+invoices_df.sample(frac=1, random_state=SEED).to_csv("data/raw/invoices.csv", index=False)   # shuffled rows
+lines_df.to_csv("data/raw/invoice_lines.csv", index=False)
+payments_df.to_csv("data/raw/payments.csv", index=False)
+credit_notes_df.to_csv("data/raw/credit_notes.csv", index=False)
+opps_df.to_csv("data/raw/crm_opportunities.csv", index=False)
+pd.DataFrame(manifest).to_csv("answer_key/defect_manifest.csv", index=False)
+
+print("Rows written:")
+for name in ["customers", "sales_reps", "invoices", "invoice_lines", "payments", "credit_notes", "crm_opportunities"]:
+    print(f"  {name:18s} {len(pd.read_csv(f'data/raw/{name}.csv')):>7,}")
+print(f"  defects injected   {len(manifest):>7,}  (see answer_key/ - do not open yet)")
+print(f"  defects injected...")
